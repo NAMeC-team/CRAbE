@@ -18,6 +18,28 @@ Check the available arguments by passing the argument `-h` to the binary (and no
 cargo run -- -h
 ```
 
+### Obstacle avoidance Python process
+Run the obstacle avoidance program in a separate terminal
+```bash
+# First time setup
+git submodule update --init --recursive
+cd consensus-control/
+python3 -m venv ./venv
+source venv/bin/activate
+cd src/ssl_traj
+pip install -r requirements.txt
+./generate_protobuf.sh
+cd ..
+python3 namec_send.py
+```
+
+```bash
+# Remember to activate your venv
+cd consensus-control/src
+source venv/bin/activate
+python3 namec_send.py
+```
+
 ### Simulator
 There are two official league simulators that are available to all teams.
 To get started, we recommend using the grSim simulator, that you can download [here](https://github.com/RoboCup-SSL/grSim).
