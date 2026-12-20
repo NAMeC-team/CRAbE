@@ -26,3 +26,5 @@ pub mod tool;
 
 /// Basic config to test a single robot with a gamepad
 pub mod gamepad;
+
+pub mod keyboard;

@@ -1,7 +1,7 @@
 [package]
 name = "crabe"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 authors = ["NAMeC"]
 default-run="crabe"
 
@@ -20,3 +20,5 @@ crabe_io = { path = "../crabe_io" }
 crabe_filter = { path = "../crabe_filter" }
 crabe_decision = { path = "../crabe_decision" }
 crabe_guard = { path = "../crabe_guard" }
+ratatui = "0.30.2"
+color-eyre = "0.6.5"
