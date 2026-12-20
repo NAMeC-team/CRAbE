@@ -2,6 +2,7 @@
 /// in a counter-clockwise direction. It is used for testing purposes only and is not intended
 /// for use in a game.
 mod square;
+
 pub use self::square::Square;
 
 mod go_left;

@@ -23,3 +23,6 @@ pub mod pipeline;
 
 /// Encapsulates the data and communication used with external tools.
 pub mod tool;
+
+/// Basic config to test a single robot with a gamepad
+pub mod gamepad;
