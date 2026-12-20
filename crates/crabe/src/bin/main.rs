@@ -18,7 +18,7 @@ use env_logger::Env;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 #[derive(Parser)]
 #[command(author, version, about, long_about = None)]
@@ -132,20 +132,26 @@ pub struct System {
 }
 
 impl System {
-    // TODO: Use refresh rate
     pub fn run(&mut self, _refresh_rate: Duration) {
         let mut feedback: FeedbackMap = Default::default();
 
         while self.running.load(Ordering::SeqCst) {
+            let timer = Instant::now();
             let receive_data = self.input_component.step(&mut feedback);
             self.filter_component.step(receive_data, &mut self.world);
             let (mut command_map, mut tool_data) = self.decision_component.step(&self.world);
             self.tool_component
-                .step(&mut self.world, &mut tool_data, &mut command_map);
+                .step(&self.world, &mut tool_data, &mut command_map);
             self.guard_component
-                .step(&mut self.world, &mut command_map, &mut ToolCommands);
+                .step(&self.world, &mut command_map, &mut ToolCommands);
             feedback = self.output_component.step(command_map, ToolCommands);
-            thread::sleep(_refresh_rate);
+            // info!("Execution time : {} μs", &timer.elapsed().as_micros());
+            let elapsed = timer.elapsed();
+            if elapsed < _refresh_rate {
+                let sleep_time = Duration::from(_refresh_rate - elapsed);
+                thread::sleep(sleep_time);
+            }
+            // info!("Actual refresh time : {} μs", &timer.elapsed().as_micros());
         }
     }
 

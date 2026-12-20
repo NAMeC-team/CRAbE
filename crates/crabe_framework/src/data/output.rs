@@ -1,4 +1,4 @@
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::collections::HashMap;
 
 /// The FeedbackMap type is a hash map that stores feedback data for robots in the game.
@@ -30,7 +30,7 @@ pub enum Kick {
 
 #[derive(Copy, Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Command {
+pub struct  Command {
     /// Velocity forward in m.s-1 (towards the dribbler)
     pub forward_velocity: f32,
     /// Velocity to the left in m.s-1

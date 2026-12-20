@@ -3,15 +3,15 @@ name = "crabe"
 version = "0.1.0"
 edition = "2021"
 authors = ["NAMeC"]
-default-run="main"
+default-run="crabe"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-clap = { version = "4.2.0", features = ["derive"] }
-log = "0.4.17"
+clap = { version = "4.4.7", features = ["derive"] }
+log = "0.4.20"
 env_logger = "0.10.0"
-ctrlc = "3.2.5"
+ctrlc = "3.4.1"
 gilrs = "0.10.1"
 
 crabe_framework = { path = "../crabe_framework" }

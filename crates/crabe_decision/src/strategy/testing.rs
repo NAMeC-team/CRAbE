@@ -5,4 +5,24 @@ mod square;
 mod order;
 
 pub use self::square::Square;
+
+mod go_left;
+pub use self::go_left::GoLeft;
+mod go_right;
+pub use self::go_right::GoRight;
+mod aligned;
+pub use self::aligned::Aligned;
+mod prembule;
+pub use self::prembule::Prembule;
+mod test_vision_moveto;
+pub use self::test_vision_moveto::TestVisionMoveTo;
+
+mod pass_circle;
+pub use self::pass_circle::PassCircle;
+
+mod instant_kick;
+pub use self::instant_kick::InstantKick;
+
+mod follow_ball;
+pub use self::follow_ball::FollowBall;
 pub use self::order::Order;

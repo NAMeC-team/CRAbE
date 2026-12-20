@@ -1,9 +1,8 @@
-use crate::action::move_to::MoveTo;
+use crate::action::move_to_builder::MoveToBuilder;
 use crate::action::ActionWrapper;
 use crate::strategy::Strategy;
 use crabe_framework::data::tool::ToolData;
 use crabe_framework::data::world::World;
-use nalgebra::Point2;
 use std::f64::consts::PI;
 
 /// The Square struct represents a strategy that commands a robot to move in a square shape
@@ -17,12 +16,16 @@ pub struct Square {
 impl Square {
     /// Creates a new Square instance with the desired robot id.
     pub fn new(id: u8) -> Self {
-        Self { id }
+        Self { id}
     }
 }
 
 impl Strategy for Square {
-    /// Executes the Square strategy.
+    fn name(&self) -> &'static str {
+        "Square"
+    }
+
+                /// Executes the Square strategy.
     ///
     /// This strategy commands the robot with the specified ID to move in a square shape in a
     /// counter-clockwise direction.
@@ -43,10 +46,24 @@ impl Strategy for Square {
         tools_data: &mut ToolData,
         action_wrapper: &mut ActionWrapper,
     ) -> bool {
-        action_wrapper.push(self.id, MoveTo::new(Point2::new(-1.0, 1.0), -PI / 4.0));
-        action_wrapper.push(self.id, MoveTo::new(Point2::new(1.0, 1.0), -3.0 * PI / 4.0));
-        action_wrapper.push(self.id, MoveTo::new(Point2::new(1.0, -1.0), 3.0 * PI / 4.0));
-        action_wrapper.push(self.id, MoveTo::new(Point2::new(-1.0, -1.0), PI / 4.0));
+        let mut moveto1 = MoveToBuilder::new();
+        moveto1.set_x(-1.0).set_y(1.0).set_orientation(-PI / 4.);
+        action_wrapper.push(
+            self.id,
+            moveto1.build(),
+        );
+        action_wrapper.push(
+            self.id,
+            MoveToBuilder::new().set_x(1.0).set_y(1.0).set_orientation(-3.* PI / 4.).build(),
+        );
+        action_wrapper.push(
+            self.id,
+            MoveToBuilder::new().set_x(1.0).set_y(-1.0).set_orientation(3.* PI / 4.).build(),
+        );
+        action_wrapper.push(
+            self.id,
+            MoveToBuilder::new().set_x(-1.0).set_y(-1.0).set_orientation(PI / 4.).build(),
+        );
         true
     }
 }

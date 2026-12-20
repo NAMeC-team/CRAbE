@@ -1,2 +1,8 @@
-/target
+# Rust
+target/
+
+# Code editors
 .idea/
+.vscode/
+
+.grsim

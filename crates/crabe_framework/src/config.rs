@@ -9,4 +9,14 @@ pub struct CommonConfig {
     /// Whether robots are operating in the real world or in simulation.
     #[arg(short, long)]
     pub real: bool,
+    /// Specifies whether we should receive data
+    /// from the external Game Controller of the Robocup SSL.
+    #[arg(long)]
+    pub gc: bool,
+    /// Whether the robot should use the IR sensors.
+    #[arg(long)]
+    pub no_ir: bool,
+    /// Whether sides should be reversed (ONLY USE DURING TESTING).
+    #[arg(long)]
+    pub change_side: bool,
 }

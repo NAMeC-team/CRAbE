@@ -1,44 +1,95 @@
 use crate::action::state::State;
 use crate::action::Action;
-use crabe_framework::data::output::Command;
+use crate::utils::navigation::obstacle_avoidance;
+use crate::utils::{penalty_zone_prevention, KEEPER_ID};
+use crabe_framework::data::output::{Command, Kick};
 use crabe_framework::data::tool::ToolData;
 use crabe_framework::data::world::{AllyInfo, Robot, World};
+use crabe_math::shape::Circle;
 use nalgebra::{Isometry2, Point2, Vector2, Vector3};
-use std::f64::consts::PI;
+use std::f64::consts::{PI, TAU};
 
 /// The `MoveTo` struct represents an action that moves the robot to a specific location on the field, with a given target orientation.
 #[derive(Clone)]
 pub struct MoveTo {
     /// The current state of the action.
-    state: State,
+    pub state: State,
     /// The target position to move to.
-    target: Point2<f64>,
+    pub target_x: Option<f64>,
+    pub target_y: Option<f64>,
     /// The target orientation of the robot.
-    orientation: f64,
+    pub orientation: Option<f64>,
+    pub charge: bool,
+    pub dribbler: f32,
+    pub kicker: Option<Kick>,
+    pub fast: bool,
+    pub avoidance: bool,
 }
 
 impl From<&mut MoveTo> for MoveTo {
     fn from(other: &mut MoveTo) -> MoveTo {
         MoveTo {
             state: other.state,
-            target: other.target,
+            target_x: other.target_x,
+            target_y: other.target_y,
             orientation: other.orientation,
+            charge: other.charge,
+            dribbler: other.dribbler,
+            kicker: other.kicker,
+            fast: other.fast,
+            avoidance: other.avoidance
+        }
+    }
+}
+
+impl Default for MoveTo {
+    fn default() -> Self {
+        Self {
+            state: State::Running,
+            target_x: None,
+            target_y: None,
+            orientation: None,
+            charge: false,
+            dribbler: 0.,
+            kicker: None,
+            fast: true,
+            avoidance: true
         }
     }
 }
 
 impl MoveTo {
-    /// Creates a new `MoveTo` instance.
+    /// Creates a new `MoveTo` instance where the default target position and orientation are set to the current position and orientation of the robot.
+    /// You can then use the builder pattern to modify parameters.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Creates a new `MoveTo` instance by specifying all the params manually (DO NOT USE THIS FUNCTION, the only purpose is to handle previously existing code)
     ///
     /// # Arguments
     ///
     /// * `target`: The target position on the field to move the robot to.
     /// * `orientation`: The target orientation of the robot.
-    pub fn new(target: Point2<f64>, orientation: f64) -> Self {
+    pub fn new_all_params(
+        target: Point2<f64>,
+        orientation: f64,
+        dribbler: f32,
+        charge: bool,
+        kicker: Option<Kick>,
+        fast: bool,
+        avoidance: bool,
+    ) -> Self {
         Self {
             state: State::Running,
-            target,
-            orientation,
+            target_x: Some(target.x),
+            target_y: Some(target.y),
+            orientation: Some(orientation),
+            charge,
+            dribbler,
+            kicker,
+            fast,
+            avoidance
         }
     }
 }
@@ -59,16 +110,26 @@ fn robot_frame(robot: &Robot<AllyInfo>) -> Isometry2<f64> {
     )
 }
 
-fn angle_wrap(alpha: f64) -> f64 {
-    (alpha + PI) % (2.0 * PI) - PI
+fn angle_difference(alpha1: f64, alpha2: f64) -> f64 {
+    let diff = alpha1 - alpha2;
+    match diff {
+        d if d > PI => d - TAU,
+        d if d < -PI => d + TAU,
+        d => d,
+    }
 }
 
 /// The default factor speed for the robot to move towards the target position.
 const GOTO_SPEED: f64 = 1.5;
+/// The overshooting factor to make the robot get faster to the real target.
+const GOTO_SPEED_FAST: f64 = 3.;
 /// The default factor speed for the robot to rotate towards the target orientation.
 const GOTO_ROTATION: f64 = 1.5;
+/// The overshooting factor to make the robot rotate faster to the real target.
+const GOTO_ROTATION_FAST: f64 = 3.;
+
 /// The error tolerance for arriving at the target position.
-const ERR_TOLERANCE: f64 = 0.115;
+const ERR_TOLERANCE: f64 = 0.1;
 
 impl Action for MoveTo {
     /// Returns the name of the action.
@@ -91,33 +152,56 @@ impl Action for MoveTo {
     /// * `tools`: A collection of external tools used by the action, such as a viewer.
     fn compute_order(&mut self, id: u8, world: &World, _tools: &mut ToolData) -> Command {
         if let Some(robot) = world.allies_bot.get(&id) {
+            let mut order = Vector3::new(0., 0., 0.);
             let ti = frame_inv(robot_frame(robot));
-            let target_in_robot = ti * Point2::new(self.target.x, self.target.y);
 
-            let error_orientation = angle_wrap(self.orientation - robot.pose.orientation);
-            let error_x = target_in_robot[0];
-            let error_y = target_in_robot[1];
-            let arrived = Vector3::new(error_x, error_y, error_orientation).norm() < ERR_TOLERANCE;
+            // set the target position and orientation to the current position and orientation of the robot if they are not set
+            self.target_x.get_or_insert_with(|| robot.pose.position.x);
+            self.target_y.get_or_insert_with(|| robot.pose.position.y);
+            self.orientation.get_or_insert_with(|| robot.pose.orientation);
+
+            // calculate position command 
+            let mut target = Point2::new(self.target_x.unwrap(), self.target_y.unwrap());
+            if id != KEEPER_ID{
+                target = penalty_zone_prevention(&robot.pose.position, &target, world);
+            }
+            if self.avoidance{
+                target = obstacle_avoidance(&target, robot, world, _tools);
+            }
+            _tools.annotations.add_circle(vec!["target".to_string(), id.to_string()].join("-"),Circle::new(target, 0.1));
+            let target_in_robot = ti * Point2::new(target.x, target.y);
+            order.x = target_in_robot[0];
+            order.y = target_in_robot[1];
+
+            // calculate orientation command
+            let orientation = self.orientation.unwrap();
+            order.z = angle_difference(orientation, robot.pose.orientation);
+
+            // if the robot is close to the target orientation, it will stop this moveto
+            let arrived = order.norm() < ERR_TOLERANCE;
             if arrived {
                 self.state = State::Done;
             }
 
-            let order = Vector3::new(
-                GOTO_SPEED * error_x,
-                GOTO_SPEED * error_y,
-                GOTO_ROTATION * error_orientation,
-            );
+            // mutliply by the speed factors
+            let speed = if self.fast { GOTO_SPEED_FAST } else { GOTO_SPEED };
+            let rotation = if self.fast { GOTO_ROTATION_FAST } else { GOTO_ROTATION };
+            order.x = speed * order.x;
+            order.y = speed * order.y;
+            order.z = rotation * order.z;
+            // Command::default()
 
             Command {
                 forward_velocity: order.x as f32,
                 left_velocity: order.y as f32,
                 angular_velocity: order.z as f32,
-                charge: false,
-                kick: None,
-                dribbler: 0.0,
+                charge: self.charge,
+                kick: self.kicker,
+                dribbler: self.dribbler,
             }
         } else {
             Command::default()
         }
     }
 }
+
