@@ -1,14 +1,6 @@
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::thread;
-use std::time::{Duration, Instant};
 use clap::Parser;
-use env_logger::Env;
-use ratatui::{crossterm, DefaultTerminal, Frame};
-use ratatui::layout::Rect;
-use ratatui::widgets::Block;
 use crabe::keyboard_pipeline::KeyboardPipeline;
-use crabe_framework::component::{Component, DecisionComponent, FilterComponent, GuardComponent, InputComponent, OutputComponent, ToolComponent};
+use crabe_framework::component::{Component, DecisionComponent, GuardComponent, OutputComponent, ToolComponent};
 use crabe_framework::config::CommonConfig;
 use crabe_framework::data::output::FeedbackMap;
 use crabe_framework::data::tool::ToolCommands;
@@ -17,9 +9,17 @@ use crabe_guard::pipeline::{GuardConfig, GuardPipeline};
 use crabe_io::keyboard::KeyboardConfig;
 use crabe_io::pipeline::output::{OutputConfig, OutputPipeline};
 use crabe_io::tool::{ToolConfig, ToolServer};
+use log::LevelFilter;
+use ratatui::{DefaultTerminal, Frame};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::thread;
+use std::time::{Duration, Instant};
+use tui_logger::TuiLoggerSmartWidget;
 
 fn render(frame: &mut Frame) {
-    frame.render_widget("meow", frame.area());
+    let widget = TuiLoggerSmartWidget::default();
+    frame.render_widget(widget, frame.area());
 }
 
 #[derive(Parser)]
@@ -48,8 +48,6 @@ pub struct Cli {
 
 #[derive(Default)]
 pub struct SystemBuilder {
-    input_component: Option<Box<dyn InputComponent>>,
-    filter_component: Option<Box<dyn FilterComponent>>,
     decision_component: Option<Box<dyn DecisionComponent>>,
     tool_component: Option<Box<dyn ToolComponent>>,
     guard_component: Option<Box<dyn GuardComponent>>,
@@ -162,10 +160,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let terminal = ratatui::init();
 
     let cli = Cli::parse();
-    let env = Env::default()
-        .filter_or("CRABE_LOG_LEVEL", "info")
-        .write_style_or("CRABE_LOG_STYLE", "always");
-    env_logger::init_from_env(env);
+    tui_logger::init_logger(LevelFilter::Info)?;
+    tui_logger::set_env_filter_from_env(Some("CRABE_LOG_LEVEL"));
 
     let mut system = SystemBuilder::default()
         .world(World::with_config(&cli.common))
@@ -176,7 +172,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .terminal_component(terminal)
         .build();
 
-    system.run(Duration::from_millis(16));
+    system.run(Duration::from_millis(16))?;
     system.close();
 
     ratatui::restore();
