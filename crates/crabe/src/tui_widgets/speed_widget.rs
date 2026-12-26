@@ -28,7 +28,7 @@ fn speed_to_color(speed: f32) -> Color {
     match speed {
         s if s >= 2.0 => COLOR_ORANGE,
         s if s >= 1.0 => Color::Yellow,
-        s if s > 0.0 => Color::Green,
+        s if s > 0.01 => Color::Green,
         _ => Color::DarkGray
     }
 }

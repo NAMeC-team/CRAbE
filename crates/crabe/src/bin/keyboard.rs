@@ -1,5 +1,6 @@
 use clap::Parser;
 use crabe::keyboard_pipeline::KeyboardPipeline;
+use crabe::SpeedWidget;
 use crabe_framework::component::{Component, DecisionComponent, GuardComponent, OutputComponent, ToolComponent};
 use crabe_framework::config::CommonConfig;
 use crabe_framework::data::output::{Command, FeedbackMap};
@@ -11,16 +12,17 @@ use crabe_io::pipeline::output::{OutputConfig, OutputPipeline};
 use crabe_io::tool::{ToolConfig, ToolServer};
 use log::LevelFilter;
 use ratatui::crossterm::event::{Event, KeyCode, KeyModifiers};
+use ratatui::layout::Constraint::Percentage;
+use ratatui::layout::{Direction, Layout};
+use ratatui::style::{Color, Modifier, Style};
+use ratatui::widgets::Block;
 use ratatui::{crossterm, DefaultTerminal, Frame};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender};
 use std::sync::{mpsc, Arc};
 use std::thread;
 use std::time::{Duration, Instant};
-use ratatui::layout::{Direction, Layout};
-use ratatui::layout::Constraint::Percentage;
-use tui_logger::TuiLoggerSmartWidget;
-use crabe::SpeedWidget;
+use tui_logger::{TuiLoggerLevelOutput, TuiLoggerWidget};
 
 fn render(frame: &mut Frame, cmd: Command) {
     let layout = Layout::default()
@@ -32,8 +34,21 @@ fn render(frame: &mut Frame, cmd: Command) {
     let speed_widget = SpeedWidget { forward_speed: cmd.forward_velocity, left_speed: cmd.left_velocity };
     frame.render_widget(speed_widget, layout[0]);
 
-    let widget = TuiLoggerSmartWidget::default();
-    frame.render_widget(widget, layout[1]);
+    let logs = TuiLoggerWidget::default()
+        .block(Block::bordered().title("Logs"))
+        .style_error(Style::default().fg(Color::Red).add_modifier(Modifier::BOLD))
+        .style_warn(Style::default().fg(Color::Yellow))
+        .style_info(Style::default().fg(Color::Green))
+        .style_debug(Style::default().fg(Color::Blue))
+        .style_trace(Style::default().fg(Color::DarkGray))
+        .output_separator(':')
+        .output_timestamp(Some("%H:%M:%S".to_string()))
+        .output_level(Some(TuiLoggerLevelOutput::Abbreviated))
+        .output_target(true)
+        .output_file(false)
+        .output_line(false);
+
+    frame.render_widget(logs, layout[1]);
 }
 
 /// Handles keypress from the terminal.
