@@ -12,16 +12,6 @@ pub struct SpeedGuard {
     max_dribbler: f32,
 }
 
-impl SpeedGuard {
-    pub fn new(max_linear: f32, max_angular: f32,max_dribbler: f32) -> Self {
-        Self {
-            max_linear,
-            max_angular,
-            max_dribbler
-        }
-    }
-}
-
 impl Default for SpeedGuard {
     fn default() -> Self {
         Self {
