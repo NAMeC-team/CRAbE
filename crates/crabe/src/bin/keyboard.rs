@@ -10,9 +10,11 @@ use crabe_io::keyboard::KeyboardConfig;
 use crabe_io::pipeline::output::{OutputConfig, OutputPipeline};
 use crabe_io::tool::{ToolConfig, ToolServer};
 use log::LevelFilter;
-use ratatui::{DefaultTerminal, Frame};
+use ratatui::crossterm::event::{Event, KeyCode, KeyModifiers};
+use ratatui::{crossterm, DefaultTerminal, Frame};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::mpsc::{Receiver, Sender};
+use std::sync::{mpsc, Arc};
 use std::thread;
 use std::time::{Duration, Instant};
 use tui_logger::TuiLoggerSmartWidget;
@@ -20,6 +22,31 @@ use tui_logger::TuiLoggerSmartWidget;
 fn render(frame: &mut Frame) {
     let widget = TuiLoggerSmartWidget::default();
     frame.render_widget(widget, frame.area());
+}
+
+/// Handles keypress from the terminal.
+/// Meant to be run in a separate thread and sets `running` to false when CTRL+C is pressed.
+/// Can be used for terminal-display controls.
+/// Forwards all other events to the channel, meant for application-level controls.
+pub fn keypress_handler(send_keypress: mpsc::Sender<crossterm::event::Event>, running: Arc<AtomicBool>) {
+    while running.load(Ordering::Relaxed) {
+        // boilerplate : read event or try again
+        let Ok(event) = crossterm::event::poll(Duration::from_millis(10)) else { continue; };
+        if !event { continue; };
+        let Ok(event) = crossterm::event::read() else { continue; };
+        if let Event::Key(key) = event {
+            match (key.code, key.modifiers) {
+                // stop everything on CTRL+C
+                (KeyCode::Char('c'), KeyModifiers::CONTROL) => {
+                    running.store(false, Ordering::Relaxed);
+                }
+                // forward the rest through the channel
+                (_, _) => {
+                    send_keypress.send(event).expect("Failed to send keypress through mpsc channel");
+                }
+            }
+        }
+    }
 }
 
 #[derive(Parser)]
@@ -53,6 +80,7 @@ pub struct SystemBuilder {
     guard_component: Option<Box<dyn GuardComponent>>,
     output_component: Option<Box<dyn OutputComponent>>,
     terminal_component: Option<DefaultTerminal>,
+    send_keyevent_channel: Option<Sender<crossterm::event::Event>>,
     world: Option<World>,
 }
 
@@ -77,8 +105,9 @@ impl SystemBuilder {
         self
     }
 
-    fn terminal_component(mut self, terminal: DefaultTerminal) -> Self {
+    fn terminal_component(mut self, terminal: DefaultTerminal, send: Sender<crossterm::event::Event>) -> Self {
         self.terminal_component = Some(terminal);
+        self.send_keyevent_channel = Some(send);
         self
     }
 
@@ -89,7 +118,9 @@ impl SystemBuilder {
 
     fn build(self) -> System {
         let running = Arc::new(AtomicBool::new(true));
-        // let running_ctrlc = Arc::clone(&running);
+        let running_ctrlc = Arc::clone(&running);
+        let send_keyevent_channel = self.send_keyevent_channel.expect("missing send terminal key event channel");
+        let handle = thread::spawn(move || keypress_handler(send_keyevent_channel, running_ctrlc));
         // ctrlc::set_handler(move || {
         //     running_ctrlc.store(false, Ordering::Relaxed);
         // })
@@ -103,6 +134,7 @@ impl SystemBuilder {
             running,
             world: self.world.expect("missing world"),
             terminal: self.terminal_component.expect("missing ratatui terminal"),
+            tui_keypress_handle: handle,
         }
     }
 }
@@ -115,6 +147,7 @@ pub struct System {
     running: Arc<AtomicBool>,
     world: World,
     terminal: DefaultTerminal,
+    tui_keypress_handle: thread::JoinHandle<()>,
 }
 
 
@@ -152,12 +185,14 @@ impl System {
         self.guard_component.close();
         self.output_component.close();
         self.tool_component.close();
+        self.tui_keypress_handle.join().unwrap();
     }
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     color_eyre::install()?;
     let terminal = ratatui::init();
+    let (send, recv): (Sender<crossterm::event::Event>, Receiver<crossterm::event::Event>) = mpsc::channel();
 
     let cli = Cli::parse();
     tui_logger::init_logger(LevelFilter::Info)?;
@@ -165,11 +200,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut system = SystemBuilder::default()
         .world(World::with_config(&cli.common))
-        .decision_component(KeyboardPipeline::with_config(cli.keyboard_config))
+        .decision_component(KeyboardPipeline::with_config(cli.keyboard_config, recv))
         .tool_component(ToolServer::with_config(cli.tool_config, &cli.common))
         .guard_component(GuardPipeline::with_config(cli.guard_config, &cli.common))
         .output_component(OutputPipeline::with_config(cli.output_config, &cli.common))
-        .terminal_component(terminal)
+        .terminal_component(terminal, send)
         .build();
 
     system.run(Duration::from_millis(16))?;
