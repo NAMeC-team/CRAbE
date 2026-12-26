@@ -5,7 +5,6 @@ use crabe_framework::data::tool::ToolCommands;
 use crabe_framework::data::world::World;
 use nalgebra::Vector2;
 use log::warn;
-use crabe_framework::data::world::game_state::GameState;
 
 pub struct SpeedGuard {
     max_linear: f32,
@@ -53,13 +52,7 @@ impl Guard for SpeedGuard {
             }
 
             let direction = Vector2::new(command.forward_velocity, command.left_velocity);
-            let mut max_speed = self.max_linear;
-            match world.data.ref_orders.state {
-                GameState::Stopped(_) => {
-                    max_speed = 1.;// world.data.ref_orders.speed_limit;
-                }
-                _ => {}
-            }
+            let max_speed = self.max_linear.min(world.data.ref_orders.speed_limit);
 
             if direction.norm() > max_speed {
                 let direction_normalized = direction.normalize() * max_speed;
