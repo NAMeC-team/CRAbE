@@ -2,7 +2,7 @@ use clap::Parser;
 use crabe::keyboard_pipeline::KeyboardPipeline;
 use crabe_framework::component::{Component, DecisionComponent, GuardComponent, OutputComponent, ToolComponent};
 use crabe_framework::config::CommonConfig;
-use crabe_framework::data::output::FeedbackMap;
+use crabe_framework::data::output::{Command, FeedbackMap};
 use crabe_framework::data::tool::ToolCommands;
 use crabe_framework::data::world::World;
 use crabe_guard::pipeline::{GuardConfig, GuardPipeline};
@@ -17,11 +17,23 @@ use std::sync::mpsc::{Receiver, Sender};
 use std::sync::{mpsc, Arc};
 use std::thread;
 use std::time::{Duration, Instant};
+use ratatui::layout::{Direction, Layout};
+use ratatui::layout::Constraint::Percentage;
 use tui_logger::TuiLoggerSmartWidget;
+use crabe::SpeedWidget;
 
-fn render(frame: &mut Frame) {
+fn render(frame: &mut Frame, cmd: Command) {
+    let layout = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints(vec![Percentage(50), Percentage(50)])
+        .spacing(0)
+        .split(frame.area());
+
+    let speed_widget = SpeedWidget { forward_speed: cmd.forward_velocity, left_speed: cmd.left_velocity };
+    frame.render_widget(speed_widget, layout[0]);
+
     let widget = TuiLoggerSmartWidget::default();
-    frame.render_widget(widget, frame.area());
+    frame.render_widget(widget, layout[1]);
 }
 
 /// Handles keypress from the terminal.
@@ -81,6 +93,7 @@ pub struct SystemBuilder {
     output_component: Option<Box<dyn OutputComponent>>,
     terminal_component: Option<DefaultTerminal>,
     send_keyevent_channel: Option<Sender<crossterm::event::Event>>,
+    controlled_id: Option<u8>,
     world: Option<World>,
 }
 
@@ -111,6 +124,11 @@ impl SystemBuilder {
         self
     }
 
+    fn controlled_id_parameter(mut self, controlled_id: u8) -> Self {
+        self.controlled_id = Some(controlled_id);
+        self
+    }
+
     fn world(mut self, world: World) -> Self {
         self.world = Some(world);
         self
@@ -121,10 +139,6 @@ impl SystemBuilder {
         let running_ctrlc = Arc::clone(&running);
         let send_keyevent_channel = self.send_keyevent_channel.expect("missing send terminal key event channel");
         let handle = thread::spawn(move || keypress_handler(send_keyevent_channel, running_ctrlc));
-        // ctrlc::set_handler(move || {
-        //     running_ctrlc.store(false, Ordering::Relaxed);
-        // })
-        //     .expect("Failed to set Ctrl-C handler");
 
         System {
             decision_component: self.decision_component.expect("missing decision component"),
@@ -134,6 +148,7 @@ impl SystemBuilder {
             running,
             world: self.world.expect("missing world"),
             terminal: self.terminal_component.expect("missing ratatui terminal"),
+            controlled_id: self.controlled_id.expect("missing controlled robot id"),
             tui_keypress_handle: handle,
         }
     }
@@ -147,6 +162,7 @@ pub struct System {
     running: Arc<AtomicBool>,
     world: World,
     terminal: DefaultTerminal,
+    controlled_id: u8,
     tui_keypress_handle: thread::JoinHandle<()>,
 }
 
@@ -154,18 +170,20 @@ pub struct System {
 impl System {
     // TODO: Use refresh rate
     pub fn run(&mut self, _refresh_rate: Duration) -> std::io::Result<()> {
+        let mut cmd: Option<Command> = None;
         let mut feedback: FeedbackMap = Default::default();
         while self.running.load(Ordering::SeqCst) {
 
             let timer = Instant::now();
-
-            self.terminal.draw(render)?;
 
             let (mut command_map, mut tool_data) = self.decision_component.step(&self.world);
             self.tool_component
                 .step(&mut self.world, &mut tool_data, &mut command_map);
             self.guard_component
                 .step(&mut self.world, &mut command_map, &mut ToolCommands);
+
+            cmd = command_map.get(&self.controlled_id).cloned();
+
             feedback = self.output_component.step(command_map, ToolCommands);
             // info!("Execution time : {} μs", &timer.elapsed().as_micros());
             let elapsed = timer.elapsed();
@@ -173,6 +191,9 @@ impl System {
                 let sleep_time = Duration::from(_refresh_rate - elapsed);
                 thread::sleep(sleep_time);
             }
+
+            self.terminal.draw(|f| render(f, cmd.unwrap()))?;
+
             // info!("Actual refresh time : {} μs", &timer.elapsed().as_micros());
 
         }
@@ -198,6 +219,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     tui_logger::init_logger(LevelFilter::Info)?;
     tui_logger::set_env_filter_from_env(Some("CRABE_LOG_LEVEL"));
 
+    let controlled_id = cli.keyboard_config.robot_id;
+
     let mut system = SystemBuilder::default()
         .world(World::with_config(&cli.common))
         .decision_component(KeyboardPipeline::with_config(cli.keyboard_config, recv))
@@ -205,6 +228,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .guard_component(GuardPipeline::with_config(cli.guard_config, &cli.common))
         .output_component(OutputPipeline::with_config(cli.output_config, &cli.common))
         .terminal_component(terminal, send)
+        .controlled_id_parameter(controlled_id)
         .build();
 
     system.run(Duration::from_millis(16))?;
