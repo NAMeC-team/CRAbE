@@ -1,8 +1,9 @@
 use nalgebra::Point2;
 use serde::Serialize;
+use crate::config::CommonConfig;
 use crate::data::referee::event::GameEvent;
 use crate::data::referee::Referee;
-use crate::data::world::game_state::{GameState, StoppedState};
+use crate::data::world::game_state::{GameState, RunningState, StoppedState};
 
 /// Retains information sent by the game controller
 /// to both teams, about the current game state,
@@ -35,6 +36,27 @@ const MAX_SPEED_RUNNING: f32 = 6.; // Arbitrary value, not defined by the rulebo
 const MIN_DIST_FROM_BALL_STOPPED: f64 = 1.5;
 
 impl RefereeOrders {
+    pub fn new(common_config: &CommonConfig) -> Self {
+        let mut state = GameState::Running(RunningState::Run);
+        let mut speed_limit = MAX_SPEED_RUNNING;
+
+        if common_config.gc {
+            // this way, we can see if our robots move directly
+            // if robot behaviours are properly coded, this shouldn't pose a problem
+            state = GameState::Stopped(StoppedState::Stop);
+            speed_limit = Self::get_speed_limit_during(state);
+        }
+
+        RefereeOrders {
+            state,
+            event: None,
+            speed_limit,
+            min_dist_from_ball: 0.0,
+            designated_position: None,
+        }
+
+    }
+
     /// Get the maximum speed authorized during a given game state
     /// There are no specific speed limits for certain events,
     /// such as a penalty.
@@ -71,18 +93,5 @@ impl RefereeOrders {
         };
 
         self.designated_position = ball_ref_pos;
-    }
-}
-
-impl Default for RefereeOrders {
-    fn default() -> Self {
-        Self {
-            event: None,
-            speed_limit: MAX_SPEED_HALTED,
-            min_dist_from_ball: 0.,
-            designated_position: None,
-            // this way, we can see if our robots move directly
-            // if robot behaviours are properly coded, this shouldn't pose a problem
-            state: GameState::Stopped(StoppedState::Stop),        }
     }
 }
