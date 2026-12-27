@@ -46,16 +46,15 @@ impl DecisionComponent for KeyboardPipeline {
                         },
                         KeyCode::Char('p') => self.command.dribbler = (self.command.dribbler + 10.).min(MAX_DRIBBLER),
                         KeyCode::Char('m') => self.command.dribbler = (self.command.dribbler - 10.).max(-MAX_DRIBBLER),
-                        KeyCode::Char('c') => self.command.charge = true,
-                        KeyCode::Char('k') => self.command.kick = Some(Kick::StraightKick { power: 4. }),
-                        KeyCode::Char('l') => self.command.kick = Some(Kick::ChipKick { power: 4. }),
-                        _ => {}
-                    }
-                    info!("forward vel: {:?}", self.command.forward_velocity);
-                } else if key.kind == KeyEventKind::Release {
-                    match key.code {
-                        KeyCode::Char('k') | KeyCode::Char('l') => self.command.kick = None,
-                        KeyCode::Char('c') => self.command.charge = false,
+                        KeyCode::Char('c') => self.command.charge = !self.command.charge,
+                        KeyCode::Char('k') => self.command.kick = match self.command.kick {
+                            None | Some(Kick::ChipKick {power: _}) => Some(Kick::StraightKick { power: 4. }),
+                            _ => None
+                        },
+                        KeyCode::Char('l') => self.command.kick = match self.command.kick {
+                            None | Some(Kick::StraightKick { power: _}) => Some(Kick::ChipKick { power: 4. }),
+                            _ => None
+                        },
                         _ => {}
                     }
                 }
