@@ -4,8 +4,10 @@ use crabe_framework::data::tool::ToolData;
 use crabe_framework::data::world::World;
 use crabe_io::keyboard::KeyboardConfig;
 use ratatui::crossterm;
-use ratatui::crossterm::event::{Event, KeyCode, KeyEventKind};
+use ratatui::crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers};
 use std::sync::mpsc;
+use log::info;
+use crabe_guard::constant::MAX_DRIBBLER;
 
 pub struct KeyboardPipeline {
     controlled_id: u8,
@@ -31,6 +33,8 @@ impl DecisionComponent for KeyboardPipeline {
             if let Event::Key(key) = event {
                 if key.kind == KeyEventKind::Press {
                     match key.code {
+                        KeyCode::Left if key.modifiers == KeyModifiers::CONTROL => self.command.angular_velocity += 0.1,
+                        KeyCode::Right if key.modifiers == KeyModifiers::CONTROL => self.command.angular_velocity -= 0.1,
                         KeyCode::Up => self.command.forward_velocity += 0.1,
                         KeyCode::Down => self.command.forward_velocity -= 0.1,
                         KeyCode::Left => self.command.left_velocity += 0.1,
@@ -38,14 +42,19 @@ impl DecisionComponent for KeyboardPipeline {
                         KeyCode::Char(' ') => {
                             self.command.forward_velocity = 0.;
                             self.command.left_velocity = 0.;
+                            self.command.angular_velocity = 0.;
                         },
-                        KeyCode::Char('c') => self.command.charge = !self.command.charge,
-                        KeyCode::Char('e') => self.command.kick = Some(Kick::StraightKick { power: 4. }),
+                        KeyCode::Char('p') => self.command.dribbler = (self.command.dribbler + 10.).min(MAX_DRIBBLER),
+                        KeyCode::Char('m') => self.command.dribbler = (self.command.dribbler - 10.).max(-MAX_DRIBBLER),
+                        KeyCode::Char('c') => self.command.charge = true,
+                        KeyCode::Char('k') => self.command.kick = Some(Kick::StraightKick { power: 4. }),
+                        KeyCode::Char('l') => self.command.kick = Some(Kick::ChipKick { power: 4. }),
                         _ => {}
                     }
+                    info!("forward vel: {:?}", self.command.forward_velocity);
                 } else if key.kind == KeyEventKind::Release {
                     match key.code {
-                        KeyCode::Char('e') => self.command.kick = None,
+                        KeyCode::Char('k') | KeyCode::Char('l') => self.command.kick = None,
                         KeyCode::Char('c') => self.command.charge = false,
                         _ => {}
                     }

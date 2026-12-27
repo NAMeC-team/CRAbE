@@ -1,9 +1,8 @@
 use clap::Parser;
 use crabe::keyboard_pipeline::KeyboardPipeline;
-use crabe::SpeedWidget;
 use crabe_framework::component::{Component, DecisionComponent, GuardComponent, OutputComponent, ToolComponent};
 use crabe_framework::config::CommonConfig;
-use crabe_framework::data::output::{Command, FeedbackMap};
+use crabe_framework::data::output::{Command, Feedback, FeedbackMap};
 use crabe_framework::data::tool::ToolCommands;
 use crabe_framework::data::world::World;
 use crabe_guard::pipeline::{GuardConfig, GuardPipeline};
@@ -12,8 +11,8 @@ use crabe_io::pipeline::output::{OutputConfig, OutputPipeline};
 use crabe_io::tool::{ToolConfig, ToolServer};
 use log::LevelFilter;
 use ratatui::crossterm::event::{Event, KeyCode, KeyModifiers};
-use ratatui::layout::Constraint::Percentage;
-use ratatui::layout::{Direction, Layout};
+use ratatui::layout::Constraint::{Fill, Length, Percentage};
+use ratatui::layout::{Direction, Flex, Layout};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::widgets::Block;
 use ratatui::{crossterm, DefaultTerminal, Frame};
@@ -22,17 +21,45 @@ use std::sync::mpsc::{Receiver, Sender};
 use std::sync::{mpsc, Arc};
 use std::thread;
 use std::time::{Duration, Instant};
+use ratatui::text::Text;
 use tui_logger::{TuiLoggerLevelOutput, TuiLoggerWidget};
+use crabe::tui_widgets::{ChargeWidget, DisplayCommandWidget, DisplayFeedbackWidget, DribblerWidget, KickWidget, RotationWidget, SpeedWidget};
 
-fn render(frame: &mut Frame, cmd: Command) {
-    let layout = Layout::default()
+fn render(frame: &mut Frame, cmd: Command, fb: Feedback) {
+    let vertical_layout = Layout::default()
         .direction(Direction::Vertical)
-        .constraints(vec![Percentage(50), Percentage(50)])
+        .constraints(vec![Length(12), Fill(1)])
         .spacing(0)
         .split(frame.area());
 
+    let top_layout = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints(vec![Length(20), Length(12), Length(20), Length(16), Length(16), Fill(1), Length(20), Length(24)])
+        .split(vertical_layout[0]);
+
     let speed_widget = SpeedWidget { forward_speed: cmd.forward_velocity, left_speed: cmd.left_velocity };
-    frame.render_widget(speed_widget, layout[0]);
+    frame.render_widget(speed_widget, top_layout[0]);
+
+    let charge_widget = ChargeWidget { charge: cmd.charge };
+    frame.render_widget(charge_widget, top_layout[1]);
+
+    let kick_widget = KickWidget { kick: cmd.kick };
+    frame.render_widget(kick_widget, top_layout[2]);
+
+    let dribbler_widget = DribblerWidget { dribbler: cmd.dribbler };
+    frame.render_widget(dribbler_widget, top_layout[3]);
+
+    let rotation_widget = RotationWidget { angular_velocity: cmd.angular_velocity };
+    frame.render_widget(rotation_widget, top_layout[4]);
+
+    // filler
+    frame.render_widget(Text::default(), top_layout[5]);
+
+    let display_fb_widget = DisplayFeedbackWidget { fb };
+    frame.render_widget(display_fb_widget, top_layout[6]);
+
+    let display_cmd_widget = DisplayCommandWidget { cmd };
+    frame.render_widget(display_cmd_widget, top_layout[7].centered_vertically(Length(12)));
 
     let logs = TuiLoggerWidget::default()
         .block(Block::bordered().title("Logs"))
@@ -48,7 +75,7 @@ fn render(frame: &mut Frame, cmd: Command) {
         .output_file(false)
         .output_line(false);
 
-    frame.render_widget(logs, layout[1]);
+    frame.render_widget(logs, vertical_layout[1]);
 }
 
 /// Handles keypress from the terminal.
@@ -207,7 +234,8 @@ impl System {
                 thread::sleep(sleep_time);
             }
 
-            self.terminal.draw(|f| render(f, cmd.unwrap()))?;
+            let dummy_fb: Feedback = Feedback { has_ball: false, voltage: 0.0 };
+            self.terminal.draw(|f| render(f, cmd.unwrap(), dummy_fb))?;
 
             // info!("Actual refresh time : {} μs", &timer.elapsed().as_micros());
 

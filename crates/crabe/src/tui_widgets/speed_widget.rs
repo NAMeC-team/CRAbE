@@ -1,9 +1,10 @@
 use ratatui::buffer::Buffer;
-use ratatui::layout::Rect;
+use ratatui::layout::{Layout, Rect};
 use ratatui::style::{Color, Stylize};
 use ratatui::text::{Line, Span, Text};
-use ratatui::widgets::{Block, Borders, Paragraph, Widget};
+use ratatui::widgets::{Paragraph, Widget};
 use std::collections::HashMap;
+use ratatui::layout::Constraint::Fill;
 
 const COLOR_ORANGE: Color = Color::Rgb(255, 127, 0);
 
@@ -108,13 +109,10 @@ impl Widget for SpeedWidget {
         text.lines.push(dpad_line6);
         text.lines.push(dpad_line7);
         text.lines.extend(bottom_dpad_lines);
-
-        text.lines.push(Line::from(format!("Forward velocity : {:.3}", self.forward_speed)));
-        text.lines.push(Line::from(format!("   Left velocity : {:.3}", self.left_speed)));
-
-        let block = Block::default()
-            .borders(Borders::ALL);
-
-        Paragraph::new(text).block(block).render(area, buf)
+        let layout = Layout::default()
+            .margin(1)
+            .constraints(vec![Fill(1)])
+            .split(area);
+        Paragraph::new(text).render(layout[0], buf)
     }
 }
