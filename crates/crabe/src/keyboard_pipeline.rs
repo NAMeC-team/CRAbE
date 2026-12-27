@@ -4,7 +4,7 @@ use crabe_framework::data::tool::ToolData;
 use crabe_framework::data::world::World;
 use crabe_io::keyboard::KeyboardConfig;
 use ratatui::crossterm;
-use ratatui::crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers};
+use ratatui::crossterm::event::{Event, KeyCode::*, KeyEventKind, KeyModifiers};
 use std::sync::mpsc;
 use log::info;
 use crabe_guard::constant::MAX_DRIBBLER;
@@ -33,25 +33,25 @@ impl DecisionComponent for KeyboardPipeline {
             if let Event::Key(key) = event {
                 if key.kind == KeyEventKind::Press {
                     match key.code {
-                        KeyCode::Left if key.modifiers == KeyModifiers::CONTROL => self.command.angular_velocity += 0.1,
-                        KeyCode::Right if key.modifiers == KeyModifiers::CONTROL => self.command.angular_velocity -= 0.1,
-                        KeyCode::Up => self.command.forward_velocity += 0.1,
-                        KeyCode::Down => self.command.forward_velocity -= 0.1,
-                        KeyCode::Left => self.command.left_velocity += 0.1,
-                        KeyCode::Right => self.command.left_velocity -= 0.1,
-                        KeyCode::Char(' ') => {
+                        Left if key.modifiers == KeyModifiers::CONTROL => self.command.angular_velocity += 0.1,
+                        Right if key.modifiers == KeyModifiers::CONTROL => self.command.angular_velocity -= 0.1,
+                        Up => self.command.forward_velocity += 0.1,
+                        Down => self.command.forward_velocity -= 0.1,
+                        Left => self.command.left_velocity += 0.1,
+                        Right => self.command.left_velocity -= 0.1,
+                        Char(' ') => {
                             self.command.forward_velocity = 0.;
                             self.command.left_velocity = 0.;
                             self.command.angular_velocity = 0.;
                         },
-                        KeyCode::Char('p') => self.command.dribbler = (self.command.dribbler + 10.).min(MAX_DRIBBLER),
-                        KeyCode::Char('m') => self.command.dribbler = (self.command.dribbler - 10.).max(-MAX_DRIBBLER),
-                        KeyCode::Char('c') => self.command.charge = !self.command.charge,
-                        KeyCode::Char('k') => self.command.kick = match self.command.kick {
+                        Char('p') => self.command.dribbler = (self.command.dribbler + 10.).min(MAX_DRIBBLER),
+                        Char('m') => self.command.dribbler = (self.command.dribbler - 10.).max(-MAX_DRIBBLER),
+                        Char('c') => self.command.charge = !self.command.charge,
+                        Char('k') => self.command.kick = match self.command.kick {
                             None | Some(Kick::ChipKick {power: _}) => Some(Kick::StraightKick { power: 4. }),
                             _ => None
                         },
-                        KeyCode::Char('l') => self.command.kick = match self.command.kick {
+                        Char('l') => self.command.kick = match self.command.kick {
                             None | Some(Kick::StraightKick { power: _}) => Some(Kick::ChipKick { power: 4. }),
                             _ => None
                         },
