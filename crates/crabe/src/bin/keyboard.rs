@@ -1,8 +1,9 @@
 use clap::Parser;
 use crabe::keyboard_pipeline::KeyboardPipeline;
+use crabe::tui_widgets::{ChargeWidget, DisplayCommandWidget, DisplayFeedbackWidget, DribblerWidget, KickWidget, RotationWidget, SpeedWidget};
 use crabe_framework::component::{Component, DecisionComponent, GuardComponent, OutputComponent, ToolComponent};
 use crabe_framework::config::CommonConfig;
-use crabe_framework::data::output::{Command, Feedback, FeedbackMap};
+use crabe_framework::data::output::{Command, Feedback};
 use crabe_framework::data::tool::ToolCommands;
 use crabe_framework::data::world::World;
 use crabe_guard::pipeline::{GuardConfig, GuardPipeline};
@@ -11,9 +12,10 @@ use crabe_io::pipeline::output::{OutputConfig, OutputPipeline};
 use crabe_io::tool::{ToolConfig, ToolServer};
 use log::LevelFilter;
 use ratatui::crossterm::event::{Event, KeyCode, KeyModifiers};
-use ratatui::layout::Constraint::{Fill, Length, Percentage};
-use ratatui::layout::{Direction, Flex, Layout};
+use ratatui::layout::Constraint::{Fill, Length};
+use ratatui::layout::{Direction, Layout};
 use ratatui::style::{Color, Modifier, Style};
+use ratatui::text::Text;
 use ratatui::widgets::Block;
 use ratatui::{crossterm, DefaultTerminal, Frame};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -21,9 +23,7 @@ use std::sync::mpsc::{Receiver, Sender};
 use std::sync::{mpsc, Arc};
 use std::thread;
 use std::time::{Duration, Instant};
-use ratatui::text::Text;
 use tui_logger::{TuiLoggerLevelOutput, TuiLoggerWidget};
-use crabe::tui_widgets::{ChargeWidget, DisplayCommandWidget, DisplayFeedbackWidget, DribblerWidget, KickWidget, RotationWidget, SpeedWidget};
 
 fn render(frame: &mut Frame, cmd: Command, fb: Feedback) {
     let vertical_layout = Layout::default()
@@ -212,8 +212,7 @@ pub struct System {
 impl System {
     // TODO: Use refresh rate
     pub fn run(&mut self, _refresh_rate: Duration) -> std::io::Result<()> {
-        let mut cmd: Option<Command> = None;
-        let mut feedback: FeedbackMap = Default::default();
+        let mut cmd: Option<Command>;
         while self.running.load(Ordering::SeqCst) {
 
             let timer = Instant::now();
@@ -226,7 +225,7 @@ impl System {
 
             cmd = command_map.get(&self.controlled_id).cloned();
 
-            feedback = self.output_component.step(command_map, ToolCommands);
+            let _ = self.output_component.step(command_map, ToolCommands);
             // info!("Execution time : {} μs", &timer.elapsed().as_micros());
             let elapsed = timer.elapsed();
             if elapsed < _refresh_rate {

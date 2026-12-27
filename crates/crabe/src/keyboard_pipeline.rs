@@ -2,12 +2,11 @@ use crabe_framework::component::{Component, DecisionComponent};
 use crabe_framework::data::output::{Command, CommandMap, Kick};
 use crabe_framework::data::tool::ToolData;
 use crabe_framework::data::world::World;
+use crabe_guard::constant::MAX_DRIBBLER;
 use crabe_io::keyboard::KeyboardConfig;
 use ratatui::crossterm;
 use ratatui::crossterm::event::{Event, KeyCode::*, KeyEventKind, KeyModifiers};
 use std::sync::mpsc;
-use log::info;
-use crabe_guard::constant::MAX_DRIBBLER;
 
 pub struct KeyboardPipeline {
     controlled_id: u8,
