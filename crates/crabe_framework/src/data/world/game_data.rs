@@ -34,7 +34,7 @@ impl GameData {
             enemy: Team::with_color(team_color.opposite()),
             positive_half,
             stage_info: Default::default(),
-            ref_orders: RefereeOrders::default(),
+            ref_orders: RefereeOrders::new(config),
         }
     }
 }
