@@ -13,6 +13,7 @@ use crabe_framework::component::{Component, DecisionComponent};
 use crabe_framework::config::CommonConfig;
 use crabe_io::gamepad::{self, GamepadRobotIdConfig};
 use log::info;
+use crabe_guard::constant::MAX_DRIBBLER;
 
 pub struct GamepadPipeline {
     gilrs: Gilrs,
@@ -110,10 +111,10 @@ impl DecisionComponent for GamepadPipeline {
 
             if gamepad.is_pressed(Button::DPadUp) {
                 let nv = self.dribbler + 1.;
-                if nv < 400. { self.dribbler = nv; }
+                if nv < MAX_DRIBBLER { self.dribbler = nv; }
             } else if gamepad.is_pressed(Button::DPadDown) {
                 let nv = self.dribbler - 1.;
-                if nv > -400. { self.dribbler = nv; }
+                if nv > -MAX_DRIBBLER { self.dribbler = nv; }
             }
 
             if gamepad.is_pressed(Button::LeftTrigger) {
