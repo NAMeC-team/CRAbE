@@ -2,7 +2,6 @@
 /// in a counter-clockwise direction. It is used for testing purposes only and is not intended
 /// for use in a game.
 mod square;
-
 pub use self::square::Square;
 
 mod go_left;
@@ -24,3 +23,5 @@ pub use self::instant_kick::InstantKick;
 
 mod follow_ball;
 pub use self::follow_ball::FollowBall;
+mod pass_two;
+pub use self::pass_two::PassTwo;
