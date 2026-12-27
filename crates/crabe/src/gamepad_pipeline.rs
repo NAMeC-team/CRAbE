@@ -1,7 +1,3 @@
-use std::io::pipe;
-
-use crabe_io::tool;
-use gilrs::EventType::ButtonChanged;
 use gilrs::ev::Code;
 use gilrs::{Axis, Button, Event, Gamepad, GamepadId, Gilrs};
 use gilrs::EventType;
@@ -11,7 +7,7 @@ use crabe_framework::data::output::{Command, CommandMap, Kick};
 use crabe_framework::data::world::World;
 use crabe_framework::component::{Component, DecisionComponent};
 use crabe_framework::config::CommonConfig;
-use crabe_io::gamepad::{self, GamepadRobotIdConfig};
+use crabe_io::gamepad::GamepadRobotIdConfig;
 use log::info;
 use crabe_guard::constant::MAX_DRIBBLER;
 
@@ -43,7 +39,7 @@ impl GamepadPipeline {
 }
 
 
-fn handle_pressed(gamepad: Gamepad, button: Button, code: Code, command: &mut Command) {
+fn handle_pressed(_: Gamepad, button: Button, _: Code, command: &mut Command) {
     match button {
         Button::North => command.charge = !command.charge,
         Button::LeftTrigger2 => command.kick = Some(Kick::ChipKick { power: 1.0 }),
@@ -54,7 +50,7 @@ fn handle_pressed(gamepad: Gamepad, button: Button, code: Code, command: &mut Co
 }
 
 impl DecisionComponent for GamepadPipeline {
-    fn step(&mut self, world: &World) -> (CommandMap, ToolData) {
+    fn step(&mut self, _: &World) -> (CommandMap, ToolData) {
         // Examine new events
         let mut gamepad_id = self.active_gamepad;
         let tool_data = ToolData::default();
@@ -65,7 +61,7 @@ impl DecisionComponent for GamepadPipeline {
         command.charge = self.is_charging;
 
         // events handle
-        while let Some(Event { id, event, time }) = self.gilrs.next_event() {
+        while let Some(Event { id, event, time: _ }) = self.gilrs.next_event() {
             if gamepad_id.is_none() {
                 gamepad_id = Some(id);
             }
